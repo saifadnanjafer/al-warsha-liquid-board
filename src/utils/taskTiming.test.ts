@@ -7,7 +7,7 @@ import { nextTaskSequence } from './taskSequence'
 
 const makeTask = (id: string, startAt: string, endAt: string): Task => ({
   id, code: `TSK-${id}`, title: id, description: '', status: 'execution', priority: 3, progress: 20,
-  startAt, endAt, assigneeIds: [], tagIds: [], subtaskIds: [], createdAt: startAt, updatedAt: startAt, dependencies: [], isArchived: false,
+  startAt, endAt, assigneeIds: [], tagIds: [], subtaskIds: [], createdAt: startAt, updatedAt: startAt, dependencies: [], isArchived: false, order: 0,
 })
 
 describe('time utilities', () => {

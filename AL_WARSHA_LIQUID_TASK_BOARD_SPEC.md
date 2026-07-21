@@ -1,5 +1,11 @@
 # Al-Warsha Liquid Task Board
 
+## Updated implementation status
+
+Kanban production workflow is complete above the shared Zustand and localStorage source: persisted ordering, pointer/keyboard drag, combined search and filters, tabbed task editor, Subtasks, dependency-cycle prevention, Tags, employee safeguards, JSON backup, and safe demo loading/removal. Zustand migration version 3 preserves older data.
+
+The next dedicated sprint may add advanced Liquid Gantt dependency arrows, Start/Finish ports, and Liquid Merge redesign. Those items are intentionally outside this Kanban sprint.
+
 ## الغرض والحدود
 
 تطبيق UI-only محلي لشاشة الورشة. يعرض مصدر مهام Zustand واحد في Kanban وLiquid Gantt، ويحفظه محلياً في `localStorage`. لا يشمل ERP أو SaaS أو API أو حسابات أو مصادقة أو مزامنة سحابية أو قاعدة بيانات.

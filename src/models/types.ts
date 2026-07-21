@@ -54,14 +54,16 @@ export interface Task {
   customColor?: string
   isDemo?: boolean
   isArchived: boolean
+  order: number
 }
 
-export type NewTask = Omit<Task, 'id' | 'code' | 'createdAt' | 'updatedAt' | 'subtaskIds' | 'dependencies' | 'isArchived'> & {
+export type NewTask = Omit<Task, 'id' | 'code' | 'createdAt' | 'updatedAt' | 'subtaskIds' | 'dependencies' | 'isArchived' | 'order'> & {
   id?: string
   code?: string
   subtaskIds?: string[]
   dependencies?: TaskDependency[]
   isArchived?: boolean
+  order?: number
 }
 
 export interface AppSettings {
@@ -73,4 +75,5 @@ export interface AppSettings {
   showInactiveEmployees: boolean
   showTodayLine: boolean
   rowDensity: RowDensity
+  cardDensity: RowDensity
 }

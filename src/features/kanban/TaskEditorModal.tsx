@@ -1,78 +1,31 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, Save, Trash2, X } from 'lucide-react'
-import type { Employee, NewTask, Task, TaskStatus } from '../../models/types'
+import { CalendarDays, Link2, Save, Trash2, X } from 'lucide-react'
+import type { Employee, NewTask, Tag, Task, TaskDependency, TaskStatus } from '../../models/types'
 import { workflowStatuses } from '../../models/workflow'
+import { hasDependencyCycle } from '../../utils/dependencyGraph'
 
-interface TaskEditorModalProps {
-  task?: Task
-  employees: Employee[]
-  onClose: () => void
-  onSave: (task: Task | NewTask) => void
-  onDelete?: (id: string) => void
-}
-
-const toLocalInput = (iso: string) => {
-  const date = new Date(iso)
-  const offset = date.getTimezoneOffset() * 60_000
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
-}
-
+interface TaskEditorModalProps { task?: Task; initialStatus?: TaskStatus; tasks: Task[]; employees: Employee[]; tags: Tag[]; onClose: () => void; onSave: (task: Task | NewTask) => void; onDelete?: (id: string) => void; onAddDependency: (dependency: TaskDependency) => boolean; onRemoveDependency: (taskId: string, dependencyId: string) => void }
+type Tab = 'basics' | 'time' | 'subtasks' | 'dependencies'
+const toLocalInput = (iso: string) => { const date = new Date(iso); const offset = date.getTimezoneOffset() * 60_000; return new Date(date.getTime() - offset).toISOString().slice(0, 16) }
 const dateHoursFromNow = (hours: number) => toLocalInput(new Date(Date.now() + hours * 3_600_000).toISOString())
 
-export function TaskEditorModal({ task, employees, onClose, onSave, onDelete }: TaskEditorModalProps) {
-  const [title, setTitle] = useState(task?.title ?? '')
-  const [description, setDescription] = useState(task?.description ?? '')
-  const [quickNote, setQuickNote] = useState(task?.quickNote ?? '')
-  const [status, setStatus] = useState<TaskStatus>(task?.status ?? 'incoming')
-  const [priority, setPriority] = useState<Task['priority']>(task?.priority ?? 3)
-  const [progress, setProgress] = useState(task?.progress ?? 0)
-  const [startAt, setStartAt] = useState(task ? toLocalInput(task.startAt) : dateHoursFromNow(0))
-  const [endAt, setEndAt] = useState(task ? toLocalInput(task.endAt) : dateHoursFromNow(24))
-  const [assigneeIds, setAssigneeIds] = useState<string[]>(task?.assigneeIds ?? [])
-  const [errors, setErrors] = useState<string[]>([])
-
-  useEffect(() => {
-    const closeWithEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', closeWithEscape)
-    return () => window.removeEventListener('keydown', closeWithEscape)
-  }, [onClose])
-
-  const toggleAssignee = (id: string) => setAssigneeIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault()
-    const nextErrors: string[] = []
-    const start = new Date(startAt); const end = new Date(endAt)
-    if (!title.trim()) nextErrors.push('عنوان المهمة مطلوب.')
-    if (Number.isNaN(start.getTime())) nextErrors.push('وقت البداية غير صالح.')
-    if (Number.isNaN(end.getTime())) nextErrors.push('وقت النهاية غير صالح.')
-    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end <= start) nextErrors.push('يجب أن يكون وقت النهاية بعد وقت البداية.')
-    if (!Number.isFinite(progress) || progress < 0 || progress > 100) nextErrors.push('نسبة الإنجاز يجب أن تكون بين 0 و100.')
-    setErrors(nextErrors)
-    if (nextErrors.length) return
-    const payload: NewTask = {
-      title: title.trim(), description: description.trim(), quickNote: quickNote.trim() || undefined, status, priority, progress,
-      startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString(), assigneeIds, tagIds: task?.tagIds ?? [],
-      parentTaskId: task?.parentTaskId, blockedReason: task?.blockedReason, completedAt: status === 'done' ? (task?.completedAt ?? new Date().toISOString()) : undefined,
-      createdBy: task?.createdBy,
-    }
-    onSave(task ? { ...task, ...payload } : payload)
-  }
-
-  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-    <form className="task-editor" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
-      <header><div><span className="eyebrow">{task ? task.code : 'مهمة جديدة'}</span><h2>{task ? 'تحرير المهمة' : 'إضافة مهمة'}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={20} /></button></header>
-      <div className="editor-scroll">{errors.length > 0 && <div className="editor-errors" role="alert">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
-        <label className="editor-field wide">عنوان المهمة<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="مثال: تجهيز واجهة المحل" autoFocus required /></label>
-        <label className="editor-field wide">وصف المهمة<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder="ما المطلوب تنفيذه؟" /></label>
-        <label className="editor-field wide">ملاحظة سريعة<input value={quickNote} onChange={(event) => setQuickNote(event.target.value)} placeholder="تظهر على بطاقة Kanban" /></label>
-        <label className="editor-field">الحالة<select value={status} onChange={(event) => setStatus(event.target.value as TaskStatus)}>{workflowStatuses.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
-        <label className="editor-field">الأولوية<select value={priority} onChange={(event) => setPriority(Number(event.target.value) as Task['priority'])}>{[1, 2, 3, 4, 5].map((level) => <option value={level} key={level}>{level} من 5</option>)}</select></label>
-        <label className="editor-field">نسبة الإنجاز <output>{progress}%</output><input type="range" min="0" max="100" value={progress} onChange={(event) => setProgress(Number(event.target.value))} /></label>
-        <label className="editor-field"><span><CalendarDays size={14} /> يبدأ</span><input type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} required /></label>
-        <label className="editor-field"><span><CalendarDays size={14} /> ينتهي</span><input type="datetime-local" value={endAt} onChange={(event) => setEndAt(event.target.value)} required /></label>
-        <fieldset className="assignee-picker"><legend>إسناد إلى</legend>{employees.filter((employee) => employee.isActive).map((employee) => <label key={employee.id}><input type="checkbox" checked={assigneeIds.includes(employee.id)} onChange={() => toggleAssignee(employee.id)} /><i style={{ backgroundColor: employee.color }}>{employee.shortName.slice(0, 1)}</i>{employee.name}</label>)}{assigneeIds.length === 0 && <small className="editor-warning">يمكن حفظ المهمة دون موظف؛ ستظهر في صف غير مسندة.</small>}</fieldset>
-      </div>
-      <footer>{task && onDelete ? <button type="button" className="delete-button" onClick={() => onDelete(task.id)}><Trash2 size={17} /> حذف</button> : <span />}<button type="submit" className="primary-button"><Save size={17} /> حفظ المهمة</button></footer>
-    </form>
-  </div>
+export function TaskEditorModal({ task, initialStatus = 'incoming', tasks, employees, tags, onClose, onSave, onDelete, onAddDependency, onRemoveDependency }: TaskEditorModalProps) {
+  const [tab, setTab] = useState<Tab>('basics'); const [title, setTitle] = useState(task?.title ?? ''); const [description, setDescription] = useState(task?.description ?? ''); const [quickNote, setQuickNote] = useState(task?.quickNote ?? ''); const [status, setStatus] = useState<TaskStatus>(task?.status ?? initialStatus); const [priority, setPriority] = useState<Task['priority']>(task?.priority ?? 3); const [progress, setProgress] = useState(task?.progress ?? 0); const [startAt, setStartAt] = useState(task ? toLocalInput(task.startAt) : dateHoursFromNow(0)); const [endAt, setEndAt] = useState(task ? toLocalInput(task.endAt) : dateHoursFromNow(24)); const [assigneeIds, setAssigneeIds] = useState<string[]>(task?.assigneeIds ?? []); const [tagIds, setTagIds] = useState(task?.tagIds ?? []); const [parentTaskId, setParentTaskId] = useState(task?.parentTaskId ?? ''); const [subtaskIds, setSubtaskIds] = useState(task?.subtaskIds ?? []); const [blockedReason, setBlockedReason] = useState(task?.blockedReason ?? ''); const [errors, setErrors] = useState<string[]>([]); const [dependencySource, setDependencySource] = useState(''); const [dependencyType, setDependencyType] = useState<TaskDependency['type']>('finish_to_start')
+  const availableParentTasks = tasks.filter((item) => item.id !== task?.id && item.parentTaskId !== task?.id)
+  const availableChildren = tasks.filter((item) => item.id !== task?.id && item.parentTaskId !== task?.id && !item.subtaskIds.includes(task?.id ?? ''))
+  const dependencies = task?.dependencies ?? []
+  useEffect(() => { const closeWithEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }; window.addEventListener('keydown', closeWithEscape); return () => window.removeEventListener('keydown', closeWithEscape) }, [onClose])
+  const toggle = (values: string[], value: string, setter: (next: string[]) => void) => setter(values.includes(value) ? values.filter((item) => item !== value) : [...values, value])
+  const submit = (event: React.FormEvent) => { event.preventDefault(); const nextErrors: string[] = []; const start = new Date(startAt); const end = new Date(endAt); if (!title.trim()) nextErrors.push('عنوان المهمة مطلوب.'); if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) nextErrors.push('التاريخ غير صالح.'); if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end <= start) nextErrors.push('يجب أن يكون وقت النهاية بعد البداية.'); if (progress < 0 || progress > 100) nextErrors.push('نسبة الإنجاز يجب أن تكون بين 0 و100.'); if (parentTaskId && parentTaskId === task?.id) nextErrors.push('لا يمكن جعل المهمة أباً لنفسها.'); setErrors(nextErrors); if (nextErrors.length) return; const payload: NewTask = { title: title.trim(), description: description.trim(), quickNote: quickNote.trim() || undefined, status, priority, progress, startAt: start.toISOString(), endAt: end.toISOString(), assigneeIds, tagIds, parentTaskId: parentTaskId || undefined, subtaskIds, blockedReason: blockedReason.trim() || undefined, completedAt: status === 'done' ? (task?.completedAt ?? new Date().toISOString()) : undefined, createdBy: task?.createdBy }; onSave(task ? { ...task, ...payload } : payload) }
+  const addDependency = () => { if (!task || !dependencySource) return; const dependency: TaskDependency = { id: crypto.randomUUID(), sourceTaskId: dependencySource, sourcePoint: dependencyType.startsWith('start') ? 'start' : 'finish', targetTaskId: task.id, targetPoint: dependencyType.endsWith('finish') ? 'finish' : 'start', type: dependencyType }; if (hasDependencyCycle(tasks, dependency)) { setErrors(['هذا الرابط يسبب دورة بين المهام.']); return } if (!onAddDependency(dependency)) setErrors(['الرابط موجود مسبقاً أو غير صالح.']); else setDependencySource('') }
+  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><form className="task-editor" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
+    <header><div><span className="eyebrow">{task ? task.code : 'مهمة جديدة'}</span><h2>{task ? 'تحرير المهمة' : 'إضافة مهمة'}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={20} /></button></header>
+    <nav className="editor-tabs" aria-label="أقسام المهمة">{([['basics', 'الأساسيات'], ['time', 'الوقت والفريق'], ['subtasks', 'المهام الفرعية'], ['dependencies', 'الروابط']] as [Tab, string][]).map(([id, label]) => <button type="button" className={tab === id ? 'selected' : ''} onClick={() => setTab(id)} key={id}>{label}</button>)}</nav>
+    <div className="editor-scroll">{errors.length > 0 && <div className="editor-errors" role="alert">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
+      {tab === 'basics' && <><label className="editor-field wide">عنوان المهمة<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="مثال: تجهيز واجهة المحل" autoFocus required /></label><label className="editor-field wide">وصف المهمة<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={4} /></label><label className="editor-field wide">ملاحظة سريعة<input value={quickNote} onChange={(event) => setQuickNote(event.target.value)} /></label><label className="editor-field">الحالة<select value={status} onChange={(event) => setStatus(event.target.value as TaskStatus)}>{workflowStatuses.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label><label className="editor-field">الأولوية<select value={priority} onChange={(event) => setPriority(Number(event.target.value) as Task['priority'])}>{[1, 2, 3, 4, 5].map((level) => <option value={level} key={level}>{level} من 5</option>)}</select></label><label className="editor-field">الإنجاز <output>{progress}%</output><input type="range" min="0" max="100" value={progress} onChange={(event) => setProgress(Number(event.target.value))} /></label><label className="editor-field wide">سبب الانتظار/التعثر<input value={blockedReason} onChange={(event) => setBlockedReason(event.target.value)} placeholder="يظهر عند الحاجة" /></label><fieldset className="tag-picker"><legend>الوسوم</legend>{tags.length ? tags.map((tag) => <label key={tag.id}><input type="checkbox" checked={tagIds.includes(tag.id)} onChange={() => toggle(tagIds, tag.id, setTagIds)} /><i style={{ background: tag.color }} />{tag.name}</label>) : <small>أنشئ وسماً من الإعدادات.</small>}</fieldset></>}
+      {tab === 'time' && <><label className="editor-field"><span><CalendarDays size={14} /> يبدأ</span><input type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} required /></label><label className="editor-field"><span><CalendarDays size={14} /> ينتهي</span><input type="datetime-local" value={endAt} onChange={(event) => setEndAt(event.target.value)} required /></label><fieldset className="assignee-picker"><legend>الفريق المسؤول</legend>{employees.map((employee) => <label key={employee.id} className={!employee.isActive ? 'inactive-option' : ''}><input type="checkbox" checked={assigneeIds.includes(employee.id)} onChange={() => toggle(assigneeIds, employee.id, setAssigneeIds)} /><i style={{ backgroundColor: employee.color }}>{employee.shortName.slice(0, 1)}</i>{employee.name}{!employee.isActive && ' (معطّل)'}</label>)}</fieldset>{assigneeIds.length === 0 && <small className="editor-warning">ستظهر المهمة في صف غير مسندة.</small>}</>}
+      {tab === 'subtasks' && <><label className="editor-field wide">المهمة الأم<select value={parentTaskId} onChange={(event) => setParentTaskId(event.target.value)}><option value="">بدون مهمة أم</option>{availableParentTasks.map((item) => <option value={item.id} key={item.id}>{item.code} — {item.title}</option>)}</select></label><fieldset className="subtask-picker"><legend>المهام الفرعية ({subtaskIds.length})</legend>{availableChildren.map((item) => <label key={item.id}><input type="checkbox" checked={subtaskIds.includes(item.id)} onChange={() => toggle(subtaskIds, item.id, setSubtaskIds)} />{item.code} — {item.title}</label>)}{!availableChildren.length && <small>لا توجد مهام أخرى قابلة للإضافة.</small>}</fieldset><p className="editor-help">تُحسب نسبة المهمة الأم من متوسط نسب المهام الفرعية عند الحفظ.</p></>}
+      {tab === 'dependencies' && <><div className="dependency-add"><select value={dependencySource} onChange={(event) => setDependencySource(event.target.value)}><option value="">اختر مهمة سابقة</option>{tasks.filter((item) => item.id !== task?.id).map((item) => <option value={item.id} key={item.id}>{item.code} — {item.title}</option>)}</select><select value={dependencyType} onChange={(event) => setDependencyType(event.target.value as TaskDependency['type'])}><option value="finish_to_start">نهاية ← بداية</option><option value="start_to_start">بداية ← بداية</option><option value="finish_to_finish">نهاية ← نهاية</option><option value="start_to_finish">بداية ← نهاية</option></select><button type="button" className="secondary-button" onClick={addDependency}><Link2 size={15} /> إضافة</button></div><div className="dependency-list">{dependencies.map((dependency) => <div key={dependency.id}><span>{tasks.find((item) => item.id === dependency.sourceTaskId)?.title ?? dependency.sourceTaskId}</span><button type="button" onClick={() => task && onRemoveDependency(task.id, dependency.id)}><Trash2 size={14} /></button></div>)}{!dependencies.length && <small>لا توجد روابط.</small>}</div></>}
+    </div><footer>{task && onDelete ? <button type="button" className="delete-button" onClick={() => onDelete(task.id)}><Trash2 size={17} /> حذف</button> : <span />}<button type="submit" className="primary-button"><Save size={17} /> حفظ المهمة</button></footer>
+  </form></div>
 }

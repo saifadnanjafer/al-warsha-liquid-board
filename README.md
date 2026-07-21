@@ -1,5 +1,26 @@
 # Al-Warsha Liquid Board
 
+## Kanban production workflow
+
+The Kanban board is now the daily-work surface for the workshop. It supports persisted ordering inside and across columns, keyboard/pointer dragging, duplicate tasks, compact or comfortable cards, combined search and filters, status jump, archived visibility, and active filter chips.
+
+The task editor is split into Basics, Time & Team, Subtasks, and Dependencies. It validates dates, progress, parent relationships, duplicate links, and dependency cycles. Parent progress is recalculated from child progress, and deleting a parent safely orphans its children.
+
+Settings include employee activation/addition/deletion safeguards, tag management, demo loading/removal, and JSON backup export/import. Backups use schema `al-warsha-liquid-board` version `1`; persisted application data migrates to Zustand version `3` without dropping older tasks.
+
+The Liquid Gantt consumes the same task store and remains compatible with hours/days/weeks/months, overlap lanes, task resizing, unassigned work, and the centered current-time line.
+
+## Verification
+
+```bash
+npm install
+npm run lint
+npm run test:run
+npm run build
+```
+
+The production Kanban sprint has 11 automated tests covering filtering, dependencies, backup validation, ordering, duplication, tags, employee protection, and demo safety.
+
 واجهة محلية خفيفة لإدارة أعمال الورشة بصيغتين متصلتين من البيانات نفسها: لوحة Kanban ومخطط Liquid Gantt. لا يوجد خادم أو حسابات أو قاعدة بيانات خارجية.
 
 ## التشغيل
