@@ -7,6 +7,8 @@ export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type DependencyType = 'finish_to_start' | 'start_to_start' | 'finish_to_finish' | 'start_to_finish'
 export type TimeScale = 'hours' | 'days' | 'weeks' | 'months'
 export type LiquidEffectLevel = 'low' | 'medium' | 'high'
+export type RowDensity = 'compact' | 'comfortable'
+export type ProgressMode = 'manual' | 'subtasks'
 
 export interface TaskDependency {
   id: string
@@ -38,6 +40,7 @@ export interface Task {
   status: TaskStatus
   priority: 1 | 2 | 3 | 4 | 5
   progress: number
+  progressMode: ProgressMode
   startAt: string
   endAt: string
   assigneeIds: string[]
@@ -51,15 +54,19 @@ export interface Task {
   createdBy?: string
   dependencies: TaskDependency[]
   customColor?: string
+  isDemo?: boolean
   isArchived: boolean
+  order: number
 }
 
-export type NewTask = Omit<Task, 'id' | 'code' | 'createdAt' | 'updatedAt' | 'subtaskIds' | 'dependencies' | 'isArchived'> & {
+export type NewTask = Omit<Task, 'id' | 'code' | 'createdAt' | 'updatedAt' | 'subtaskIds' | 'dependencies' | 'isArchived' | 'order' | 'progressMode'> & {
   id?: string
   code?: string
   subtaskIds?: string[]
   dependencies?: TaskDependency[]
   isArchived?: boolean
+  order?: number
+  progressMode?: ProgressMode
 }
 
 export interface AppSettings {
@@ -68,4 +75,8 @@ export interface AppSettings {
   liquidEffectLevel: LiquidEffectLevel
   showDependencies: boolean
   showArchived: boolean
+  showInactiveEmployees: boolean
+  showTodayLine: boolean
+  rowDensity: RowDensity
+  cardDensity: RowDensity
 }

@@ -1,32 +1,56 @@
-# React + TypeScript + Vite
+# Al-Warsha Liquid Board
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Kanban production workflow
 
-Currently, two official plugins are available:
+The Kanban board is now the daily-work surface for the workshop. It supports persisted ordering inside and across columns, keyboard/pointer dragging, duplicate tasks, compact or comfortable cards, combined search and filters, status jump, archived visibility, and active filter chips.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The task editor is split into Basics, Time & Team, Subtasks, and Dependencies. It validates dates, progress, parent relationships, duplicate links, and dependency cycles. Parent progress is recalculated from child progress, and deleting a parent safely orphans its children.
 
-## React Compiler
+Settings include employee activation/addition/deletion safeguards, tag management, demo loading/removal, and JSON backup export/import. Backups use schema `al-warsha-liquid-board` version `1`; persisted application data migrates to Zustand version `3` without dropping older tasks.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The Liquid Gantt consumes the same task store and remains compatible with hours/days/weeks/months, overlap lanes, task resizing, unassigned work, and the centered current-time line.
 
-## Expanding the Oxlint configuration
+## Verification
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run lint
+npm run test:run
+npm run build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The production Kanban sprint has 11 automated tests covering filtering, dependencies, backup validation, ordering, duplication, tags, employee protection, and demo safety.
+
+واجهة محلية خفيفة لإدارة أعمال الورشة بصيغتين متصلتين من البيانات نفسها: لوحة Kanban ومخطط Liquid Gantt. لا يوجد خادم أو حسابات أو قاعدة بيانات خارجية.
+
+## التشغيل
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run lint
+npm run test:run
+```
+
+تُحفظ المهام والإعدادات في `localStorage` داخل المتصفح تحت المفتاح `al-warsha-liquid-board-v1`؛ لا يرفع التطبيق أي بيانات.
+
+## المنفذ حالياً
+
+- Kanban عربي RTL مع السحب بين الحالات، البحث، والمحرر المحلي.
+- Liquid Gantt حسب الموظفين مع مقياس ساعات/أيام/أسابيع/أشهر، صف غير مسندة، حالات التداخل، والسحب وتغيير المدة.
+- ألوان الوقت والخمول المشتركة بين العرضين، والمهام متعددة الموظفين.
+- بيانات تجريبية اختيارية من الإعدادات فقط.
+
+## القيود الحالية
+
+الروابط بين المهام، واجهة المهام الفرعية، واستيراد/تصدير JSON هي مراحل لاحقة. البيانات محلية لجهاز ومتصفح واحد.
+
+## البنية
+
+- `src/store`: Zustand والاستمرارية والترحيل.
+- `src/features/kanban`: اللوحة والمحرر.
+- `src/features/gantt`: المخطط والحسابات الزمنية.
+- `src/utils`: حالة التوقيت والخمول.
+
+الفرع النشط لهذه النسخة: `codex/liquid-gantt-core`، من `codex/al-warsha-liquid-board`.
