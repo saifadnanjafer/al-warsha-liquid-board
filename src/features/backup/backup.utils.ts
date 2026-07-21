@@ -1,6 +1,6 @@
 import type { AppSettings, Employee, Tag, Task } from '../../models/types'
 
-export interface BackupPayload { schema: 'al-warsha-liquid-board'; version: 1; exportedAt: string; tasks: Task[]; employees: Employee[]; tags: Tag[]; settings: AppSettings }
+export interface BackupPayload { schema: 'al-warsha-liquid-board'; version: 1; exportedAt: string; tasks: Task[]; employees: Employee[]; tags: Tag[]; settings: AppSettings; nextTaskSequence: number }
 export function createBackup(data: Omit<BackupPayload, 'schema' | 'version' | 'exportedAt'>): BackupPayload { return { schema: 'al-warsha-liquid-board', version: 1, exportedAt: new Date().toISOString(), ...data } }
 export function parseBackup(value: unknown): BackupPayload {
   if (!value || typeof value !== 'object') throw new Error('ملف النسخة الاحتياطية غير صالح.')

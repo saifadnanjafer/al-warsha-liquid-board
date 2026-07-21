@@ -8,6 +8,7 @@ const employeeSeeds: Employee[] = [
   ['khidr', 'خضر', 'خضر', '#4f8cff'], ['haider', 'حيدر يفيز', 'حيدر', '#ef6b73'], ['abood', 'عبدالله هاشم — عبود', 'عبود', '#27af89'], ['hussein', 'حسين سالم', 'حسين', '#8a6bff'],
   ['jaafar', 'جعفر محمد', 'جعفر', '#f09a46'], ['omar', 'عمر — النحات', 'عمر', '#1da9b8'], ['mohammed', 'محمد سلام', 'محمد', '#cf699e'], ['abdulzahra', 'عبد الزهرة', 'زهرة', '#768499'],
 ].map(([id, name, shortName, color], order) => ({ id, name, shortName, color, order, isActive: true }))
+const tagSeeds: Tag[] = [['tag-laser', 'ليزر', '#4f8cff'], ['tag-print', 'طباعة', '#cf699e'], ['tag-weld', 'حدادة', '#f09a46'], ['tag-design', 'تصميم', '#8a6bff'], ['tag-light', 'إضاءة', '#1da9b8'], ['tag-install', 'تركيب', '#27af89'], ['tag-urgent', 'مستعجل', '#d7545f']].map(([id, name, color]) => ({ id, name, color }))
 
 export const defaultSettings: AppSettings = { language: 'ar', timeScale: 'hours', liquidEffectLevel: 'medium', showDependencies: true, showArchived: false, showInactiveEmployees: false, showTodayLine: true, rowDensity: 'comfortable', cardDensity: 'comfortable' }
 
@@ -31,27 +32,27 @@ export interface AppState {
   addTag: (name: string, color: string) => Tag | undefined
   deleteTag: (id: string) => void
   setSettings: (updates: Partial<AppSettings>) => void
-  replaceData: (data: Pick<AppState, 'tasks' | 'employees' | 'tags' | 'settings'>) => void
+  replaceData: (data: Pick<AppState, 'tasks' | 'employees' | 'tags' | 'settings' | 'nextTaskSequence'>) => void
   loadDemoData: () => void
   clearDemoData: () => void
 }
 
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `local-${Date.now()}-${Math.random().toString(36).slice(2)}`
 const withParentProgress = (tasks: Task[]) => tasks.map((task) => {
-  if (!task.subtaskIds.length) return task
+  if (task.progressMode !== 'subtasks' || !task.subtaskIds.length) return task
   const children = task.subtaskIds.map((id) => tasks.find((item) => item.id === id)).filter(Boolean) as Task[]
   if (!children.length) return task
-  const progress = Math.round(children.reduce((sum, child) => sum + child.progress, 0) / children.length)
+  const progress = Math.round(children.filter((child) => child.status === 'done' || child.progress === 100).length / children.length * 100)
   return { ...task, progress, updatedAt: task.updatedAt }
 })
 
 const makeDemoTask = (now: number, title: string, description: string, startHours: number, endHours: number, assigneeIds: string[], status: Task['status'], progress: number, priority: Task['priority']): NewTask => ({ title, description, quickNote: 'مثال تجريبي للورشة', status, priority, progress, startAt: new Date(now + startHours * 3_600_000).toISOString(), endAt: new Date(now + endHours * 3_600_000).toISOString(), assigneeIds, tagIds: [], isDemo: true, createdBy: 'liquid-demo-v2' })
 
 export const useAppStore = create<AppState>()(persist((set, get) => ({
-  tasks: [], employees: employeeSeeds, tags: [], settings: defaultSettings, nextTaskSequence: 1,
+  tasks: [], employees: employeeSeeds, tags: tagSeeds, settings: defaultSettings, nextTaskSequence: 1,
   addTask: (input) => {
     const now = new Date().toISOString(); const state = get(); const statusTasks = state.tasks.filter((task) => task.status === input.status)
-    const task: Task = { ...input, id: input.id ?? uid(), code: input.code ?? `TSK-${String(state.nextTaskSequence).padStart(4, '0')}`, createdAt: now, updatedAt: now, subtaskIds: input.subtaskIds ?? [], dependencies: input.dependencies ?? [], isArchived: input.isArchived ?? input.status === 'archived', order: input.order ?? (Math.max(-1, ...statusTasks.map((item) => item.order ?? 0)) + 1) }
+    const task: Task = { ...input, id: input.id ?? uid(), code: input.code ?? `TSK-${String(state.nextTaskSequence).padStart(4, '0')}`, createdAt: now, updatedAt: now, progressMode: input.progressMode ?? 'manual', subtaskIds: input.subtaskIds ?? [], dependencies: input.dependencies ?? [], isArchived: input.isArchived ?? input.status === 'archived', order: input.order ?? (Math.max(-1, ...statusTasks.map((item) => item.order ?? 0)) + 1) }
     set((current) => {
       let tasks = [...current.tasks, task].map((item) => item.parentTaskId === task.parentTaskId && item.id !== task.id && item.order >= task.order ? { ...item, order: item.order + 1 } : item)
       if (task.parentTaskId) tasks = tasks.map((item) => item.id === task.parentTaskId && !item.subtaskIds.includes(task.id) ? { ...item, subtaskIds: [...item.subtaskIds, task.id] } : item)
@@ -99,11 +100,11 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
       makeDemoTask(now, 'تجهيز قاعدة لوحة LED', 'عمل متداخل مقصود لإظهار مسارات التعارض.', 7, 23, ['mohammed'], 'preparation', 25, 3),
       makeDemoTask(now, 'فرز طلب لوحة بدون موظف', 'تبقى في صف غير مسندة حتى تحديد المسؤول.', 10, 34, [], 'sorting', 0, 2),
     ]
-    const added = demos.map((demo) => get().addTask(demo)); const idle = added.find((task) => task.title === 'انتظار اعتماد الزبون')
+    const added = demos.map((demo) => get().addTask(demo)); const parent = get().addTask({ ...makeDemoTask(now, 'تجهيز لوحة مشروع المدرسة', 'مهمة رئيسية تحتوي على مراحل تنفيذ مباشرة.', 4, 30, ['abood'], 'execution', 0, 4), progressMode: 'subtasks' }); const childOne = get().addTask({ ...makeDemoTask(now, 'قص قاعدة لوحة المدرسة', 'مهمة فرعية منفذة حالياً.', 4, 10, ['abood'], 'execution', 55, 3), parentTaskId: parent.id }); const childTwo = get().addTask({ ...makeDemoTask(now, 'تركيب إضاءة لوحة المدرسة', 'مهمة فرعية جاهزة للتنفيذ.', 10, 20, ['abood'], 'preparation', 0, 3), parentTaskId: parent.id }); get().updateTask(parent.id, { subtaskIds: [childOne.id, childTwo.id], progressMode: 'subtasks' }); const demoTagIds = get().tags.slice(0, 3).map((tag) => tag.id); set((state) => ({ tasks: state.tasks.map((task, index) => task.createdBy === 'liquid-demo-v2' ? { ...task, tagIds: index % 3 === 0 ? [demoTagIds[0]] : index % 3 === 1 ? [demoTagIds[1]] : [demoTagIds[2]] } : task) })); const idle = added.find((task) => task.title === 'انتظار اعتماد الزبون')
     if (idle) set((state) => ({ tasks: state.tasks.map((task) => task.id === idle.id ? { ...task, updatedAt: new Date(now - 18 * 24 * h).toISOString() } : task) }))
   },
   clearDemoData: () => set((state) => ({ tasks: state.tasks.filter((task) => !task.isDemo) })),
 }), { name: 'al-warsha-liquid-board-v1', version: 3, migrate: (persisted) => {
-  const old = persisted as Partial<AppState>; const tasks = (old.tasks ?? []).map((task, index) => ({ ...task, order: typeof task.order === 'number' ? task.order : index, subtaskIds: task.subtaskIds ?? [], dependencies: task.dependencies ?? [], tagIds: task.tagIds ?? [], isArchived: task.isArchived ?? task.status === 'archived' }))
-  return { tasks, employees: old.employees ?? employeeSeeds, tags: old.tags ?? [], settings: { ...defaultSettings, ...(old.settings ?? {}) }, nextTaskSequence: nextTaskSequence(tasks, old.nextTaskSequence ?? 1) }
+  const old = persisted as Partial<AppState>; const tasks = (old.tasks ?? []).map((task, index) => ({ ...task, progressMode: task.progressMode ?? 'manual', order: typeof task.order === 'number' ? task.order : index, subtaskIds: task.subtaskIds ?? [], dependencies: task.dependencies ?? [], tagIds: task.tagIds ?? [], isArchived: task.isArchived ?? task.status === 'archived' }))
+  return { tasks, employees: old.employees ?? employeeSeeds, tags: old.tags?.length ? old.tags : tagSeeds, settings: { ...defaultSettings, ...(old.settings ?? {}) }, nextTaskSequence: nextTaskSequence(tasks, old.nextTaskSequence ?? 1) }
 } }))
