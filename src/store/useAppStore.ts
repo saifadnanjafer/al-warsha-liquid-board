@@ -61,6 +61,27 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
   reorderEmployees: (orderedIds) => set((state) => ({ employees: state.employees.map((employee) => ({ ...employee, order: orderedIds.indexOf(employee.id) })) })),
   setSettings: (updates) => set((state) => ({ settings: { ...state.settings, ...updates } })),
   replaceData: (data) => set({ ...data }),
-  loadDemoData: () => { const now = Date.now(); const make = (title: string, start: number, end: number, assigneeIds: string[], status: Task['status'], progress: number): NewTask => ({ title, description: 'بيانات تجريبية قابلة للحذف من الإعدادات.', quickNote: 'بيانات تجريبية', status, priority: 3, progress, startAt: new Date(now + start).toISOString(), endAt: new Date(now + end).toISOString(), assigneeIds, tagIds: [], isDemo: true }); const old = new Date(now - 18 * 86_400_000).toISOString(); const tasks = [make('طلب مستقبلي هادئ', 96 * 3_600_000, 120 * 3_600_000, ['khidr'], 'incoming', 0), make('اعتماد قريب', 10 * 3_600_000, 30 * 3_600_000, ['haider'], 'approval', 10), make('تنفيذ نشط', -8 * 3_600_000, 10 * 3_600_000, ['khidr', 'haider', 'abood'], 'execution', 45), make('مهمة متأخرة', -48 * 3_600_000, -3 * 3_600_000, ['hussein'], 'blocked', 60), make('تسليم مكتمل', -72 * 3_600_000, -24 * 3_600_000, ['jaafar'], 'done', 100), { ...make('تاسك خامدة', -5 * 3_600_000, 4 * 3_600_000, ['omar'], 'waiting', 15), updatedAt: old }, make('تداخل أول', 2 * 3_600_000, 18 * 3_600_000, ['mohammed'], 'execution', 35), make('تداخل ثانٍ', 7 * 3_600_000, 22 * 3_600_000, ['mohammed'], 'preparation', 25), make('مهمة غير مسندة', 12 * 3_600_000, 36 * 3_600_000, [], 'sorting', 0)]; tasks.forEach((task) => get().addTask(task)) },
+  loadDemoData: () => {
+    if (get().tasks.some((task) => task.isDemo && task.createdBy === 'liquid-demo-v1')) return
+    const now = Date.now()
+    const hour = 3_600_000
+    const make = (title: string, description: string, start: number, end: number, assigneeIds: string[], status: Task['status'], progress: number, priority: Task['priority']): NewTask => ({
+      title, description, quickNote: 'مثال تجريبي للورشة', status, priority, progress, startAt: new Date(now + start).toISOString(), endAt: new Date(now + end).toISOString(), assigneeIds, tagIds: [], isDemo: true, createdBy: 'liquid-demo-v1',
+    })
+    const oldUpdate = new Date(now - 18 * 24 * hour).toISOString()
+    const tasks: NewTask[] = [
+      make('تصميم واجهة محل معرض الندى', 'تصميم أولي للواجهة مع مقاسات الحروف والألوان.', 96 * hour, 126 * hour, ['khidr'], 'design', 0, 2),
+      make('قص حروف أكريليك بالليزر', 'قص الحروف بعد اعتماد المخطط النهائي.', 12 * hour, 27 * hour, ['haider'], 'preparation', 10, 4),
+      make('تصنيع هيكل حديد للواجهة', 'هيكل واحد مسند إلى خضر وحيدر وعبود في الوقت نفسه.', -8 * hour, 13 * hour, ['khidr', 'haider', 'abood'], 'execution', 48, 5),
+      make('طباعة استيكر سيارات متأخر', 'المادة وصلت متأخرة ويحتاج العمل إعادة جدولة.', -50 * hour, -4 * hour, ['hussein'], 'blocked', 55, 5),
+      make('فحص وتسليم لوحة مضيئة', 'فحص الجودة ثم التسليم إلى الزبون.', -76 * hour, -28 * hour, ['jaafar'], 'done', 100, 3),
+      make('انتظار اعتماد الزبون', 'لم يصل اعتماد الزبون منذ أكثر من أسبوعين.', -6 * hour, 20 * hour, ['omar'], 'waiting', 15, 3),
+      make('تركيب إضاءة LED للواجهة', 'تركيب شرائط LED واختبار المحول.', 2 * hour, 18 * hour, ['mohammed'], 'execution', 35, 4),
+      make('تجهيز قاعدة لوحة LED', 'عمل متداخل مقصود لإظهار مسارات التعارض.', 7 * hour, 23 * hour, ['mohammed'], 'preparation', 25, 3),
+      make('فرز طلب لوحة بدون موظف', 'تظهر في صف غير مسندة حتى يحدد مسؤول عنها.', 10 * hour, 34 * hour, [], 'sorting', 0, 2),
+    ]
+    const added = tasks.map((task) => get().addTask(task))
+    set((state) => ({ tasks: state.tasks.map((task) => task.id === added[5].id ? { ...task, updatedAt: oldUpdate } : task) }))
+  },
   clearDemoData: () => set((state) => ({ tasks: state.tasks.filter((task) => !task.isDemo) })),
 }), { name: 'al-warsha-liquid-board-v1', version: 2, migrate: (persisted) => { const state = persisted as Partial<AppState>; return { ...state, nextTaskSequence: nextTaskSequence(state.tasks ?? [], state.nextTaskSequence ?? 1), settings: { ...defaultSettings, ...state.settings } } } }))
