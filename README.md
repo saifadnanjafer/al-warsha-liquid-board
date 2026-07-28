@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# Al-Warsha Liquid Board
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+واجهة محلية خفيفة لإدارة أعمال الورشة بصيغتين متصلتين من البيانات نفسها: لوحة Kanban ومخطط Liquid Gantt. لا يوجد خادم أو حسابات أو قاعدة بيانات خارجية.
 
-Currently, two official plugins are available:
+## التشغيل
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
+npm run build
+npm run lint
+npm run test:run
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+تُحفظ المهام والإعدادات في `localStorage` داخل المتصفح تحت المفتاح `al-warsha-liquid-board-v1`؛ لا يرفع التطبيق أي بيانات.
+
+## المنفذ حالياً
+
+- Kanban عربي RTL مع السحب بين الحالات، البحث، والمحرر المحلي.
+- Liquid Gantt حسب الموظفين مع مقياس ساعات/أيام/أسابيع/أشهر، صف غير مسندة، حالات التداخل، والسحب وتغيير المدة.
+- ألوان الوقت والخمول المشتركة بين العرضين، والمهام متعددة الموظفين.
+- بيانات تجريبية اختيارية من الإعدادات فقط.
+
+## القيود الحالية
+
+الروابط بين المهام، واجهة المهام الفرعية، واستيراد/تصدير JSON هي مراحل لاحقة. البيانات محلية لجهاز ومتصفح واحد.
+
+## البنية
+
+- `src/store`: Zustand والاستمرارية والترحيل.
+- `src/features/kanban`: اللوحة والمحرر.
+- `src/features/gantt`: المخطط والحسابات الزمنية.
+- `src/utils`: حالة التوقيت والخمول.
+
+الفرع النشط لهذه النسخة: `codex/liquid-gantt-core`، من `codex/al-warsha-liquid-board`.

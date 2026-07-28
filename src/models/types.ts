@@ -7,6 +7,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type DependencyType = 'finish_to_start' | 'start_to_start' | 'finish_to_finish' | 'start_to_finish'
 export type TimeScale = 'hours' | 'days' | 'weeks' | 'months'
 export type LiquidEffectLevel = 'low' | 'medium' | 'high'
+export type RowDensity = 'compact' | 'comfortable'
 
 export interface TaskDependency {
   id: string
@@ -51,6 +52,7 @@ export interface Task {
   createdBy?: string
   dependencies: TaskDependency[]
   customColor?: string
+  isDemo?: boolean
   isArchived: boolean
 }
 
@@ -68,4 +70,7 @@ export interface AppSettings {
   liquidEffectLevel: LiquidEffectLevel
   showDependencies: boolean
   showArchived: boolean
+  showInactiveEmployees: boolean
+  showTodayLine: boolean
+  rowDensity: RowDensity
 }

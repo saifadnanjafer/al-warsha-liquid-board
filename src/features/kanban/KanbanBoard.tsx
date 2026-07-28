@@ -3,7 +3,7 @@ import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { Employee, Task, TaskStatus } from '../../models/types'
-import { workflowStatuses } from '../../models/workflow'
+import { workflowStatusById, workflowStatuses } from '../../models/workflow'
 import { TaskCard } from './TaskCard'
 
 interface KanbanBoardProps {
@@ -29,7 +29,7 @@ export function KanbanBoard({ tasks, employees, showArchived, query, onOpenTask,
   const [activeTask, setActiveTask] = useState<Task>()
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 7 } }))
   const searchable = query.trim().toLocaleLowerCase('ar')
-  const visibleTasks = tasks.filter((task) => (showArchived || task.status !== 'archived') && (!searchable || `${task.title} ${task.code} ${task.quickNote ?? ''}`.toLocaleLowerCase('ar').includes(searchable)))
+  const visibleTasks = tasks.filter((task) => { const assignees = task.assigneeIds.map((id) => employees.find((employee) => employee.id === id)).filter(Boolean).map((employee) => `${employee?.name} ${employee?.shortName}`).join(' '); const haystack = `${task.title} ${task.code} ${task.description} ${task.quickNote ?? ''} ${workflowStatusById[task.status].label} ${assignees}`.toLocaleLowerCase('ar'); return (showArchived || task.status !== 'archived') && (!searchable || haystack.includes(searchable)) })
   const visibleStatuses = workflowStatuses.filter((status) => showArchived || status.id !== 'archived')
   const handleDragStart = (event: DragStartEvent) => setActiveTask(tasks.find((task) => task.id === String(event.active.id)))
   const handleDragEnd = (event: DragEndEvent) => {
